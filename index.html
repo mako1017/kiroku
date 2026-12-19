@@ -188,10 +188,16 @@ async function toggle(hid,d){
   const ym=d.slice(0,7),id=chkId(hid,ym);
   const c=S.checks[id]||{hid,ym,dates:[]};
   const i=c.dates.indexOf(d);
-  if(i>=0)c.dates.splice(i,1);else c.dates.push(d);
+  if(i>=0){c.dates.splice(i,1);if(c.memos)delete c.memos[d]}else c.dates.push(d);
   c.dates.sort();
   if(c.dates.length)S.checks[id]=c;else delete S.checks[id];
   await put(id);
+}
+async function setMemo(hid,d,t){
+  const c=S.checks[chkId(hid,d.slice(0,7))];if(!c||!c.dates.includes(d))return false;
+  c.memos=c.memos||{};const v=t.trim();
+  if(v)c.memos[d]=v;else delete c.memos[d];
+  return put(chkId(hid,d.slice(0,7)));
 }
 function streak(fn){
   // 現在の連続日数（今日が未達でも昨日までなら継続中扱い）と最長
@@ -243,10 +249,27 @@ function viewToday(v){
 
   const summary=h('div',{class:'stat'});
   const habitBox=h('div',{class:'card'});
+  const monthBox=h('div');
+  function paintMonth(){
+    monthBox.replaceChildren();
+    const ms=sortedHabits().filter(([,x])=>x.kind==='monthly');
+    if(!ms.length)return;
+    const t=todayStr(),ym=t.slice(0,7),[y,m]=ym.split('-').map(Number);
+    const left=new Date(y,m,0).getDate()-parse(t).getDate();
+    const card=h('div',{class:'card'},h('h2',{},`今月の達成（${m}月・残り${left}日）`));
+    for(const [hid,hb] of ms){
+      const n=countMonth(hid,ym),tg=hb.target||1,ok=n>=tg;
+      card.append(h('div',{class:'row between',style:'padding:6px 0'},
+        h('span',{style:ok?'color:var(--acc);font-weight:600':''},(ok?'✓ ':'○ ')+hb.name),
+        h('span',{class:'badge',style:(!ok&&left<=7)?'color:var(--warn)':''},`${n} / ${tg}`+(ok?'':(left<=7?'  あと'+left+'日':'')))));
+    }
+    monthBox.append(card);
+  }
   function refreshHabitSummary(){
     summary.replaceChildren(h('span',{},'日記の連続 ',h('b',{},`${streak(diaryDone)}`),' 日'));
   }
-  function paintHabits(){
+  function paintHabits(focusHid){
+    paintMonth();
     habitBox.replaceChildren(h('h2',{},'この日の継続チェック'));
     const hs=sortedHabits();
     if(!hs.length){habitBox.append(h('div',{class:'empty'},'「設定」から継続したい習慣を追加できます'));return}
@@ -259,12 +282,24 @@ function viewToday(v){
       }else{info=`連続 ${streak(d=>isDone(hid,d))} 日`}
       habitBox.append(h('div',{class:'habit'},
         h('button',{class:'chk'+(on?' on':''),'aria-label':hb.name+'を記録','aria-pressed':on?'true':'false',
-          onclick:async()=>{await toggle(hid,cur);paintHabits()}},'✓'),
+          onclick:async()=>{await toggle(hid,cur);paintHabits(hb.kind==='monthly'&&!on?hid:null)}},'✓'),
         h('div',{class:'grow'},h('div',{},hb.name),h('div',{class:'badge'},(hb.kind==='monthly'?'毎月 · ':'毎日 · ')+info))));
+      if(hb.kind==='monthly'&&on){
+        const c=S.checks[chkId(hid,cur.slice(0,7))],day2=cur;
+        const memo=h('input',{type:'text',maxlength:'120',placeholder:'メモ（観た作品・読んだ本・行った場所など）'});
+        memo.value=(c&&c.memos&&c.memos[day2])||'';
+        const ms=h('div',{class:'status',style:'margin:2px 0 0'});
+        let tm=null;
+        const saveMemo=async()=>{tm=null;const ok=await setMemo(hid,day2,memo.value);ms.textContent=ok?(memo.value.trim()?'メモを保存しました ✓':''):'保存に失敗しました'};
+        memo.addEventListener('input',()=>{ms.textContent='入力中…';clearTimeout(tm);tm=setTimeout(saveMemo,700)});
+        memo.addEventListener('blur',()=>{if(tm){clearTimeout(tm);saveMemo()}});
+        habitBox.append(h('div',{style:'padding:0 0 10px 42px'},memo,ms));
+        if(focusHid===hid)setTimeout(()=>memo.focus(),50);
+      }
     }
   }
   refreshHabitSummary();paintHabits();
-  v.append(summary,habitBox);
+  v.append(summary,habitBox,monthBox);
 }
 
 /* ---- 振り返り ---- */
@@ -319,6 +354,12 @@ function viewStreak(v){
       }
       const met=[...Array(24).keys()].filter(i=>countMonth(hid,addMonths(t,-i))>=target).length;
       card.append(h('div',{class:'badge'},`毎月 ${target}回`),h('div',{style:'height:8px'}),ms);
+      const recs=Object.values(S.checks).filter(c=>c.hid===hid).flatMap(c=>c.dates.map(d=>[d,(c.memos&&c.memos[d])||''])).sort().reverse().slice(0,12);
+      if(recs.length){
+        const ul=h('div',{style:'margin-top:12px'},h('div',{class:'badge'},'記録（新しい順・タップで開く）'));
+        recs.forEach(([d,m])=>ul.append(h('div',{class:'entry',onclick:()=>goDate(d)},h('div',{class:'dt'},jp(d)),h('div',{class:'tx'},m||'（メモなし）'))));
+        card.append(ul);
+      }
     }else{
       const dates=Object.values(S.checks).filter(c=>c.hid===hid).flatMap(c=>c.dates);
       card.append(h('div',{class:'stat'},h('span',{},'連続 ',h('b',{},`${streak(d=>isDone(hid,d))}`),' 日'),h('span',{},'最長 ',h('b',{},`${longest(dates)}`),' 日'),h('span',{},'合計 ',h('b',{},`${dates.length}`),' 日')),
