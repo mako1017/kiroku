@@ -30,7 +30,7 @@ h1{font-size:18px;margin:4px 0 0;letter-spacing:.04em}
 .sub{color:var(--sub);font-size:13px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0}
 .card h2{font-size:14px;margin:0 0 10px;color:var(--sub);font-weight:600;letter-spacing:.04em}
-textarea,input[type=text],input[type=number],select{
+textarea,input[type=text],input[type=number],input[type=date],select{
   width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);
   border-radius:12px;padding:12px;outline:none}
 textarea{min-height:120px;resize:vertical}
@@ -91,6 +91,11 @@ button.danger{background:transparent;color:var(--warn);border:1px solid var(--li
 .todo .x{background:transparent;color:var(--sub);border:0;padding:4px 10px;font-size:18px;line-height:1}
 .chk.sm{width:26px;height:26px;font-size:14px}
 .sec{font-size:12px;color:var(--sub);margin:12px 0 0;font-weight:600}
+.rec summary{cursor:pointer;color:var(--sub);font-size:13px;padding:6px 0;list-style:none}
+.rec summary::-webkit-details-marker{display:none}
+.rec summary::before{content:'▸ '}
+.rec[open] summary::before{content:'▾ '}
+.rec .entry{cursor:default}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -288,8 +293,6 @@ function viewToday(v){
     }
     if(refocus)setTimeout(()=>input.focus(),30);
   }
-  v.append(todoBox);
-  paintTodo();
 
   const status=h('div',{class:'status'});
   const ta=h('textarea',{placeholder:'できたこと・つくったものを、小さなことでも一言。'});
@@ -308,32 +311,13 @@ function viewToday(v){
 
   const summary=h('div',{class:'stat'});
   const habitBox=h('div',{class:'card'});
-  const monthBox=h('div');
-  function paintMonth(){
-    monthBox.replaceChildren();
-    const ms=sortedHabits().filter(([,x])=>x.kind==='monthly');
-    if(!ms.length)return;
-    const t=todayStr(),ym=t.slice(0,7),[y,m]=ym.split('-').map(Number);
-    const left=new Date(y,m,0).getDate()-parse(t).getDate();
-    const card=h('div',{class:'card'},h('h2',{},`今月の達成（${m}月・残り${left}日）`));
-    for(const [hid,hb] of ms){
-      const n=countMonth(hid,ym),tg=hb.target||1,ok=n>=tg;
-      card.append(h('div',{class:'row between',style:'padding:6px 0'},
-        h('span',{style:ok?'color:var(--acc);font-weight:600':''},(ok?'✓ ':'○ ')+hb.name),
-        h('span',{class:'badge',style:(!ok&&left<=7)?'color:var(--warn)':''},`${n} / ${tg}`+(ok?'':(left<=7?'  あと'+left+'日':'')))));
-      const cc=S.checks[chkId(hid,ym)];
-      const ml=cc?cc.dates.filter(d=>cc.memos&&cc.memos[d]).map(d=>`${+d.slice(5,7)}/${+d.slice(8)} ${cc.memos[d]}`):[];
-      if(ml.length)card.append(h('div',{class:'badge',style:'padding:0 0 6px 18px;word-break:break-word'},ml.join(' ／ ')));
-    }
-    monthBox.append(card);
-  }
   function refreshHabitSummary(){
     summary.replaceChildren(h('span',{},'日記の連続 ',h('b',{},`${streak(diaryDone)}`),' 日'));
   }
   function paintHabits(focusHid){
-    paintMonth();
     habitBox.replaceChildren(h('h2',{},'この日の継続チェック'));
-    const hs=sortedHabits();
+    const all=sortedHabits();
+    const hs=[...all.filter(([,x])=>x.kind!=='monthly'),...all.filter(([,x])=>x.kind==='monthly')];
     if(!hs.length){habitBox.append(h('div',{class:'empty'},'「設定」から継続したい習慣を追加できます'));return}
     for(const [hid,hb] of hs){
       const on=isDone(hid,cur);
@@ -361,7 +345,8 @@ function viewToday(v){
     }
   }
   refreshHabitSummary();paintHabits();
-  v.append(summary,habitBox,monthBox);
+  v.append(summary,habitBox,todoBox);
+  paintTodo();
 }
 
 /* ---- 振り返り ---- */
@@ -401,6 +386,10 @@ function weekGrid(fn,weeks){
 }
 function viewStreak(v){
   const weeks=12;
+  const jump=h('input',{type:'date',max:todayStr(),value:todayStr(),'aria-label':'開く日付'});
+  v.append(h('div',{class:'card'},h('h2',{},'日付を指定して開く'),
+    h('div',{class:'row'},h('div',{class:'grow'},jump),
+      h('button',{onclick:()=>{if(jump.value&&jump.value<=todayStr())goDate(jump.value)}},'開く'))));
   const allDiary=Object.keys(S.entries).filter(diaryDone);
   v.append(h('div',{class:'card'},h('h2',{},'一言日記'),
     h('div',{class:'stat'},h('span',{},'連続 ',h('b',{},`${streak(diaryDone)}`),' 日'),h('span',{},'最長 ',h('b',{},`${longest(allDiary)}`),' 日'),h('span',{},'合計 ',h('b',{},`${allDiary.length}`),' 日')),
@@ -420,11 +409,11 @@ function viewStreak(v){
       }
       const met=[...Array(24).keys()].filter(i=>countMonth(hid,addMonths(t,-i))>=target).length;
       card.append(h('div',{class:'badge'},`毎月 ${target}回`),h('div',{style:'height:8px'}),ms);
-      const recs=Object.values(S.checks).filter(c=>c.hid===hid).flatMap(c=>c.dates.map(d=>[d,(c.memos&&c.memos[d])||''])).sort().reverse().slice(0,12);
+      const recs=Object.values(S.checks).filter(c=>c.hid===hid).flatMap(c=>c.dates.map(d=>[d,(c.memos&&c.memos[d])||''])).sort().reverse();
       if(recs.length){
-        const ul=h('div',{style:'margin-top:12px'},h('div',{class:'badge'},'記録（新しい順・タップで開く）'));
-        recs.forEach(([d,m])=>ul.append(h('div',{class:'entry',onclick:()=>goDate(d)},h('div',{class:'dt'},jp(d)),h('div',{class:'tx'},m||'（メモなし）'))));
-        card.append(ul);
+        const det=h('details',{class:'rec',style:'margin-top:10px'},h('summary',{},`記録（${recs.length}件・新しい順）`));
+        recs.forEach(([d,m])=>det.append(h('div',{class:'entry'},h('div',{class:'dt'},jp(d)),h('div',{class:'tx'},m||'（メモなし）'))));
+        card.append(det);
       }
     }else{
       const dates=Object.values(S.checks).filter(c=>c.hid===hid).flatMap(c=>c.dates);
