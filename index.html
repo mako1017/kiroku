@@ -258,8 +258,8 @@ function goDate(d){cur=d;tab='today';render();window.scrollTo(0,0)}
 function viewToday(v){
   const nav=h('div',{class:'datenav'},
     h('button',{class:'ghost',onclick:()=>{cur=addDays(cur,-1);render()}},'‹'),
-    h('div',{class:'d'},jp(cur),cur===todayStr()?h('div',{class:'badge'},'きょう'):h('div',{class:'badge'},h('a',{href:'#',onclick:e=>{e.preventDefault();cur=todayStr();render()},style:'color:var(--acc)'},'きょうに戻る'))),
-    h('button',{class:'ghost',onclick:()=>{if(cur<todayStr()){cur=addDays(cur,1);render()}},disabled:cur>=todayStr()},'›'));
+    h('div',{class:'d'},jp(cur),cur===todayStr()?h('div',{class:'badge'},'きょう'):h('div',{class:'badge'},cur>todayStr()?'先の予定 · ':'',h('a',{href:'#',onclick:e=>{e.preventDefault();cur=todayStr();render()},style:'color:var(--acc)'},'きょうに戻る'))),
+    h('button',{class:'ghost',onclick:()=>{cur=addDays(cur,1);render()}},'›'));
   v.append(nav);
 
   const todoBox=h('div',{class:'card'});
@@ -267,6 +267,7 @@ function viewToday(v){
   function paintTodo(refocus){
     const items=(S.todos[dayT]&&S.todos[dayT].items)||[];
     todoBox.replaceChildren(h('h2',{},'この日やりたいこと'));
+    if(dayT>todayStr())todoBox.append(h('div',{class:'badge',style:'margin-bottom:8px'},'先の日付です。日記と継続チェックは、その日になってから記録できます'));
     const pend=pendingBefore(dayT);
     if(pend.length)todoBox.append(h('button',{class:'ghost',style:'margin-bottom:8px',onclick:async()=>{await carryOver(dayT);paintTodo()}},`前の日までの未完を持ち越す（${pend.length}件）`));
     const save=async()=>{if(S.todos[dayT]&&!S.todos[dayT].items.length)delete S.todos[dayT];await put('t_'+dayT)};
@@ -293,6 +294,8 @@ function viewToday(v){
     }
     if(refocus)setTimeout(()=>input.focus(),30);
   }
+
+  if(cur>todayStr()){v.append(todoBox);paintTodo();return}
 
   const status=h('div',{class:'status'});
   const ta=h('textarea',{placeholder:'できたこと・つくったものを、小さなことでも一言。'});
@@ -386,10 +389,10 @@ function weekGrid(fn,weeks){
 }
 function viewStreak(v){
   const weeks=12;
-  const jump=h('input',{type:'date',max:todayStr(),value:todayStr(),'aria-label':'開く日付'});
+  const jump=h('input',{type:'date',value:todayStr(),'aria-label':'開く日付'});
   v.append(h('div',{class:'card'},h('h2',{},'日付を指定して開く'),
     h('div',{class:'row'},h('div',{class:'grow'},jump),
-      h('button',{onclick:()=>{if(jump.value&&jump.value<=todayStr())goDate(jump.value)}},'開く'))));
+      h('button',{onclick:()=>{if(jump.value)goDate(jump.value)}},'開く'))));
   const allDiary=Object.keys(S.entries).filter(diaryDone);
   v.append(h('div',{class:'card'},h('h2',{},'一言日記'),
     h('div',{class:'stat'},h('span',{},'連続 ',h('b',{},`${streak(diaryDone)}`),' 日'),h('span',{},'最長 ',h('b',{},`${longest(allDiary)}`),' 日'),h('span',{},'合計 ',h('b',{},`${allDiary.length}`),' 日')),
