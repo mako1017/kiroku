@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="できたこと">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>できたこと記録</title>
+<style>
+:root{
+  --bg:#f6f3ec;--card:#fffdf8;--ink:#2d2a26;--sub:#7b756b;--line:#e5dfd2;
+  --acc:#5b8a72;--acc-ink:#fff;--acc-soft:#dbe9e0;--warn:#c4803a;--empty:#ece6d9;
+  --r:16px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#1d1c1a;--card:#272521;--ink:#ece7dc;--sub:#a29b8d;--line:#38352f;
+  --acc:#7fb396;--acc-ink:#14231b;--acc-soft:#2c3d34;--warn:#d9a05c;--empty:#34312b}
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;line-height:1.6}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto;padding:16px;padding-top:calc(16px + env(safe-area-inset-top))}
+h1{font-size:18px;margin:4px 0 0;letter-spacing:.04em}
+.sub{color:var(--sub);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0}
+.card h2{font-size:14px;margin:0 0 10px;color:var(--sub);font-weight:600;letter-spacing:.04em}
+textarea,input[type=text],input[type=number],select{
+  width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);
+  border-radius:12px;padding:12px;outline:none}
+textarea{min-height:120px;resize:vertical}
+textarea:focus,input:focus,select:focus{border-color:var(--acc)}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 16px;
+  background:var(--acc);color:var(--acc-ink)}
+button.ghost{background:transparent;color:var(--sub);border:1px solid var(--line)}
+button.danger{background:transparent;color:var(--warn);border:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center}
+.row.between{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.datenav{display:flex;align-items:center;justify-content:space-between;margin:8px 0}
+.datenav button{padding:6px 14px}
+.datenav .d{font-weight:600;text-align:center}
+.status{font-size:12px;color:var(--sub);min-height:18px;margin-top:6px}
+.habit{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.habit:first-of-type{border-top:0}
+.chk{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:transparent;
+  padding:0;display:grid;place-items:center;color:transparent;flex:none;font-size:16px}
+.chk.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.badge{font-size:12px;color:var(--sub)}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);
+  display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;max-width:140px;background:transparent;color:var(--sub);border-radius:0;
+  padding:12px 4px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button span{font-size:18px;line-height:1}
+.tabs button.on{color:var(--acc);font-weight:700}
+.grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);gap:3px}
+.cell{aspect-ratio:1;border-radius:4px;background:var(--empty);border:0;padding:0}
+.cell.on{background:var(--acc)}
+.cell.blank{background:transparent}
+.cell.today{outline:2px solid var(--warn);outline-offset:-1px}
+.months{display:flex;gap:6px}
+.m{flex:1;text-align:center;border-radius:10px;background:var(--empty);padding:6px 2px;font-size:12px;color:var(--sub)}
+.m.on{background:var(--acc);color:var(--acc-ink)}
+.m b{display:block;font-size:15px}
+.stat{display:flex;gap:16px;font-size:13px;color:var(--sub);margin:0 0 10px}
+.stat b{color:var(--ink);font-size:16px}
+.entry{padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.entry:first-child{border-top:0}
+.entry .dt{font-size:12px;color:var(--sub)}
+.entry .tx{white-space:pre-wrap;word-break:break-word}
+.mh{font-size:13px;color:var(--sub);margin:18px 0 0;font-weight:600}
+.past{background:var(--acc-soft);border-color:transparent}
+.past .tx{white-space:pre-wrap;word-break:break-word}
+.empty{color:var(--sub);font-size:14px;text-align:center;padding:12px 0}
+.banner{background:var(--acc-soft);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--sub);margin:8px 0}
+.banner.warn{color:var(--warn)}
+.kinds{display:flex;gap:8px;margin:8px 0}
+.kinds label{flex:1;border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center;font-size:13px;cursor:pointer}
+.kinds input{display:none}
+.kinds input:checked+span{color:var(--acc);font-weight:700}
+.kinds label:has(input:checked){border-color:var(--acc);background:var(--acc-soft)}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>できたこと記録</h1>
+  <div class="sub" id="today-label"></div>
+  <div id="banner"></div>
+  <main id="view"></main>
+</div>
+<nav class="tabs" id="tabs">
+  <button data-tab="today"><span>✎</span>きょう</button>
+  <button data-tab="log"><span>☰</span>振り返り</button>
+  <button data-tab="streak"><span>▦</span>継続</button>
+  <button data-tab="settings"><span>⚙</span>設定</button>
+</nav>
+
+<script>
+"use strict";
+/* ---------- 日付ユーティリティ ---------- */
+const pad=n=>String(n).padStart(2,'0');
+const fmt=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return fmt(d)};
+const todayStr=()=>fmt(new Date());
+const WD=['日','月','火','水','木','金','土'];
+const jp=s=>{const d=parse(s);return `${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`};
+const diffDays=(a,b)=>Math.round((parse(a)-parse(b))/86400000);
+const addMonths=(ym,n)=>{const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+n,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`};
+
+/* ---------- DOM ヘルパ（値は必ず textContent で入れる） ---------- */
+function h(tag,props,...kids){
+  const e=document.createElement(tag);
+  for(const [k,v] of Object.entries(props||{})){
+    if(k==='class')e.className=v;
+    else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);
+    else if(v===true)e.setAttribute(k,'');
+    else if(v!==false&&v!=null)e.setAttribute(k,v);
+  }
+  for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(c))}
+  return e;
+}
+
+/* ---------- データ ---------- */
+const S={entries:{},habits:{},checks:{}};   // entries[date]={text,at} / habits[id]={name,kind,target,order} / checks[docId]={hid,ym,dates:[]}
+let store={mode:'init'};
+let tab='today',cur=todayStr();
+
+const chkId=(hid,ym)=>`c_${hid}_${ym}`;
+function ingest(id,d){
+  if(!d)return;
+  if(id.startsWith('e_'))S.entries[id.slice(2)]=d;
+  else if(id.startsWith('h_'))S.habits[id.slice(2)]=d;
+  else if(id.startsWith('c_'))S.checks[id]=d;
+}
+function dataOf(id){
+  if(id.startsWith('e_'))return S.entries[id.slice(2)];
+  if(id.startsWith('h_'))return S.habits[id.slice(2)];
+  return S.checks[id];
+}
+async function put(id){
+  const d=dataOf(id);
+  try{
+    const all=JSON.parse(localStorage.getItem('kiroku')||'{}');
+    if(d)all[id]=d; else delete all[id];
+    localStorage.setItem('kiroku',JSON.stringify(all));
+    return true;
+  }catch(e){return false}
+}
+function localLoad(){
+  try{const all=JSON.parse(localStorage.getItem('kiroku')||'{}');for(const [k,v] of Object.entries(all))ingest(k,v)}catch(e){}
+}
+const LS_LAST='kiroku_last_export',LS_FIRST='kiroku_first_use';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+async function init(){
+  store={mode:'local'};
+  localLoad();
+  if(!lsGet(LS_FIRST))lsSet(LS_FIRST,todayStr());
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')}catch(e){}
+  paintBanner();render();
+}
+function paintBanner(){
+  const b=document.getElementById('banner');b.replaceChildren();
+  const last=lsGet(LS_LAST),base=last||lsGet(LS_FIRST)||todayStr();
+  const days=diffDays(todayStr(),base);
+  const hasData=Object.keys(S.entries).length>0;
+  if(hasData&&days>=30){
+    b.append(h('div',{class:'banner warn'},last?`最後のバックアップから${days}日たちました。`:'まだバックアップがありません。',
+      '設定の「バックアップ」から書き出しておくと安心です。'));
+  }
+}
+const isStandalone=()=>(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+
+/* ---------- 判定ロジック ---------- */
+const diaryDone=d=>!!(S.entries[d]&&S.entries[d].text&&S.entries[d].text.trim());
+function isDone(hid,d){const c=S.checks[chkId(hid,d.slice(0,7))];return !!(c&&c.dates.includes(d))}
+function countMonth(hid,ym){const c=S.checks[chkId(hid,ym)];return c?c.dates.length:0}
+async function toggle(hid,d){
+  const ym=d.slice(0,7),id=chkId(hid,ym);
+  const c=S.checks[id]||{hid,ym,dates:[]};
+  const i=c.dates.indexOf(d);
+  if(i>=0)c.dates.splice(i,1);else c.dates.push(d);
+  c.dates.sort();
+  if(c.dates.length)S.checks[id]=c;else delete S.checks[id];
+  await put(id);
+}
+function streak(fn){
+  // 現在の連続日数（今日が未達でも昨日までなら継続中扱い）と最長
+  let t=todayStr(),n=0,d=fn(t)?t:addDays(t,-1);
+  while(fn(d)){n++;d=addDays(d,-1)}
+  return n;
+}
+function longest(dates){
+  const s=[...new Set(dates)].sort();let best=0,run=0,prev=null;
+  for(const d of s){run=(prev&&diffDays(d,prev)===1)?run+1:1;best=Math.max(best,run);prev=d}
+  return best;
+}
+const sortedHabits=()=>Object.entries(S.habits).sort((a,b)=>(a[1].order||0)-(b[1].order||0));
+
+/* ---------- 描画 ---------- */
+function render(){
+  document.getElementById('today-label').textContent=`今日は ${jp(todayStr())}`;
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  const v=document.getElementById('view');v.replaceChildren();
+  ({today:viewToday,log:viewLog,streak:viewStreak,settings:viewSettings})[tab](v);
+}
+document.getElementById('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;tab=b.dataset.tab;render();window.scrollTo(0,0);
+});
+function goDate(d){cur=d;tab='today';render();window.scrollTo(0,0)}
+
+/* ---- きょう ---- */
+function viewToday(v){
+  const nav=h('div',{class:'datenav'},
+    h('button',{class:'ghost',onclick:()=>{cur=addDays(cur,-1);render()}},'‹'),
+    h('div',{class:'d'},jp(cur),cur===todayStr()?h('div',{class:'badge'},'きょう'):h('div',{class:'badge'},h('a',{href:'#',onclick:e=>{e.preventDefault();cur=todayStr();render()},style:'color:var(--acc)'},'きょうに戻る'))),
+    h('button',{class:'ghost',onclick:()=>{if(cur<todayStr()){cur=addDays(cur,1);render()}},disabled:cur>=todayStr()},'›'));
+  v.append(nav);
+
+  const status=h('div',{class:'status'});
+  const ta=h('textarea',{placeholder:'できたこと・つくったものを、小さなことでも一言。'});
+  ta.value=(S.entries[cur]&&S.entries[cur].text)||'';
+  let timer=null;const day=cur;
+  async function save(){
+    const t=ta.value.trim();
+    if(t){const old=S.entries[day];S.entries[day]={text:t,at:(old&&old.at)||new Date().toISOString()}}else delete S.entries[day];
+    const ok=await put('e_'+day);
+    status.textContent=ok?(t?'保存しました ✓':'空にしました'):'保存に失敗しました。もう一度試してください';
+    refreshHabitSummary();
+  }
+  ta.addEventListener('input',()=>{status.textContent='入力中…';clearTimeout(timer);timer=setTimeout(save,900)});
+  ta.addEventListener('blur',()=>{if(timer){clearTimeout(timer);timer=null;save()}});
+  v.append(h('div',{class:'card'},h('h2',{},'この日できたこと'),ta,status));
+
+  const summary=h('div',{class:'stat'});
+  const habitBox=h('div',{class:'card'});
+  function refreshHabitSummary(){
+    summary.replaceChildren(h('span',{},'日記の連続 ',h('b',{},`${streak(diaryDone)}`),' 日'));
+  }
+  function paintHabits(){
+    habitBox.replaceChildren(h('h2',{},'この日の継続チェック'));
+    const hs=sortedHabits();
+    if(!hs.length){habitBox.append(h('div',{class:'empty'},'「設定」から継続したい習慣を追加できます'));return}
+    for(const [hid,hb] of hs){
+      const on=isDone(hid,cur);
+      let info;
+      if(hb.kind==='monthly'){
+        const n=countMonth(hid,cur.slice(0,7));
+        info=`今月 ${n} / ${hb.target||1}${n>=(hb.target||1)?'  達成!':''}`;
+      }else{info=`連続 ${streak(d=>isDone(hid,d))} 日`}
+      habitBox.append(h('div',{class:'habit'},
+        h('button',{class:'chk'+(on?' on':''),'aria-label':hb.name+'を記録','aria-pressed':on?'true':'false',
+          onclick:async()=>{await toggle(hid,cur);paintHabits()}},'✓'),
+        h('div',{class:'grow'},h('div',{},hb.name),h('div',{class:'badge'},(hb.kind==='monthly'?'毎月 · ':'毎日 · ')+info))));
+    }
+  }
+  refreshHabitSummary();paintHabits();
+  v.append(summary,habitBox);
+}
+
+/* ---- 振り返り ---- */
+function viewLog(v){
+  const dates=Object.keys(S.entries).filter(diaryDone).sort().reverse();
+  if(!dates.length){v.append(h('div',{class:'card'},h('div',{class:'empty'},'まだ記録がありません。最初の一言を書いてみましょう。')));return}
+  // 過去の自分から
+  const t=todayStr();
+  const older=dates.filter(d=>diffDays(t,d)>=7);
+  if(older.length){
+    const seed=parse(t).getTime()/86400000|0;
+    const pick=older[seed%older.length];
+    v.append(h('div',{class:'card past'},h('h2',{},`過去の自分から（${diffDays(t,pick)}日前）`),
+      h('div',{class:'dt badge'},jp(pick)),h('div',{class:'tx'},S.entries[pick].text)));
+  }
+  v.append(h('div',{class:'stat'},h('span',{},'記録した日 ',h('b',{},`${dates.length}`),' 日')));
+  const card=h('div',{class:'card'});let lastM='';
+  for(const d of dates){
+    const m=d.slice(0,7);
+    if(m!==lastM){card.append(h('div',{class:'mh'},`${m.slice(0,4)}年${+m.slice(5)}月`));lastM=m}
+    card.append(h('div',{class:'entry',onclick:()=>goDate(d)},h('div',{class:'dt'},jp(d)),h('div',{class:'tx'},S.entries[d].text)));
+  }
+  v.append(card);
+}
+
+/* ---- 継続 ---- */
+function weekGrid(fn,weeks){
+  const t=todayStr(),tw=parse(t).getDay();
+  const start=addDays(t,-(tw+7*(weeks-1)));       // 最古の週の日曜
+  const g=h('div',{class:'grid',style:`grid-template-columns:repeat(${weeks},1fr)`});
+  for(let i=0;i<weeks*7;i++){
+    const d=addDays(start,i);
+    if(d>t){g.append(h('div',{class:'cell blank'}));continue}
+    g.append(h('button',{class:'cell'+(fn(d)?' on':'')+(d===t?' today':''),'aria-label':`${jp(d)} ${fn(d)?'達成':'未'}`,onclick:()=>goDate(d)}));
+  }
+  return g;
+}
+function viewStreak(v){
+  const weeks=12;
+  const allDiary=Object.keys(S.entries).filter(diaryDone);
+  v.append(h('div',{class:'card'},h('h2',{},'一言日記'),
+    h('div',{class:'stat'},h('span',{},'連続 ',h('b',{},`${streak(diaryDone)}`),' 日'),h('span',{},'最長 ',h('b',{},`${longest(allDiary)}`),' 日'),h('span',{},'合計 ',h('b',{},`${allDiary.length}`),' 日')),
+    weekGrid(diaryDone,weeks),h('div',{class:'badge',style:'margin-top:6px'},'マスをタップするとその日を開けます（過去分の追記もOK）')));
+  const hs=sortedHabits();
+  for(const [hid,hb] of hs){
+    const card=h('div',{class:'card'},h('h2',{},hb.name));
+    if(hb.kind==='monthly'){
+      const t=todayStr().slice(0,7),target=hb.target||1,ms=h('div',{class:'months'});
+      for(let i=5;i>=0;i--){
+        const ym=addMonths(t,-i),n=countMonth(hid,ym);
+        ms.append(h('div',{class:'m'+(n>=target?' on':'')},`${+ym.slice(5)}月`,h('b',{},`${n}/${target}`)));
+      }
+      const met=[...Array(24).keys()].filter(i=>countMonth(hid,addMonths(t,-i))>=target).length;
+      card.append(h('div',{class:'badge'},`毎月 ${target}回`),h('div',{style:'height:8px'}),ms);
+    }else{
+      const dates=Object.values(S.checks).filter(c=>c.hid===hid).flatMap(c=>c.dates);
+      card.append(h('div',{class:'stat'},h('span',{},'連続 ',h('b',{},`${streak(d=>isDone(hid,d))}`),' 日'),h('span',{},'最長 ',h('b',{},`${longest(dates)}`),' 日'),h('span',{},'合計 ',h('b',{},`${dates.length}`),' 日')),
+        weekGrid(d=>isDone(hid,d),weeks));
+    }
+    v.append(card);
+  }
+  if(!hs.length)v.append(h('div',{class:'card'},h('div',{class:'empty'},'継続したい習慣は「設定」から追加できます')));
+}
+
+/* ---- 設定 ---- */
+const SAMPLES=[
+  {name:'5分の運動',kind:'daily',target:1},
+  {name:'映画を1本観る',kind:'monthly',target:1},
+  {name:'本を1冊読む',kind:'monthly',target:1},
+  {name:'新しい場所に行く',kind:'monthly',target:1}];
+async function addHabit(o){
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const order=Math.max(0,...Object.values(S.habits).map(x=>x.order||0))+1;
+  S.habits[id]={...o,order};await put('h_'+id);
+}
+function viewSettings(v){
+  const list=h('div',{class:'card'},h('h2',{},'継続する習慣'));
+  const hs=sortedHabits();
+  if(!hs.length)list.append(h('div',{class:'empty'},'まだありません'));
+  for(const [hid,hb] of hs){
+    list.append(h('div',{class:'habit'},h('div',{class:'grow'},h('div',{},hb.name),h('div',{class:'badge'},hb.kind==='monthly'?`毎月 ${hb.target||1}回`:'毎日')),
+      h('button',{class:'danger',onclick:async()=>{
+        if(!(await confirmInline(list,`「${hb.name}」を削除します。チェック履歴も見えなくなります`)))return;
+        delete S.habits[hid];await put('h_'+hid);
+        for(const k of Object.keys(S.checks))if(S.checks[k].hid===hid){delete S.checks[k];await put(k)}
+        render();}},'削除')));
+  }
+  v.append(list);
+
+  if(!hs.length){
+    v.append(h('div',{class:'card'},h('h2',{},'例をまとめて追加'),h('div',{class:'badge'},SAMPLES.map(s=>s.name).join(' / ')),h('div',{style:'height:10px'}),
+      h('button',{onclick:async()=>{for(const s of SAMPLES)await addHabit(s);render()}},'この4つを追加')));
+  }
+
+  const name=h('input',{type:'text',placeholder:'例：散歩 / 英語を10分',maxlength:'40'});
+  const target=h('input',{type:'number',min:'1',max:'31',value:'1'});
+  const kinds=h('div',{class:'kinds'},
+    h('label',{},h('input',{type:'radio',name:'kind',value:'daily',checked:true}),h('span',{},'毎日')),
+    h('label',{},h('input',{type:'radio',name:'kind',value:'monthly'}),h('span',{},'毎月 ○回')));
+  const tw=h('div',{class:'hidden'},h('div',{class:'badge'},'月に何回できれば達成？'),target);
+  kinds.addEventListener('change',()=>tw.classList.toggle('hidden',kinds.querySelector('input:checked').value!=='monthly'));
+  v.append(h('div',{class:'card'},h('h2',{},'習慣を追加'),name,kinds,tw,h('div',{style:'height:10px'}),
+    h('button',{onclick:async()=>{
+      const n=name.value.trim();if(!n){name.focus();return}
+      const kind=kinds.querySelector('input:checked').value;
+      await addHabit({name:n,kind,target:kind==='monthly'?Math.max(1,parseInt(target.value)||1):1});render();}},'追加')));
+
+  // バックアップ
+  const area=h('textarea',{class:'hidden',style:'min-height:100px;margin-top:10px',placeholder:'ここにバックアップのJSONを貼り付けて「読み込む」'});
+  const msg=h('div',{class:'status'});
+  const exportData=()=>JSON.stringify({v:1,entries:S.entries,habits:S.habits,checks:S.checks},null,1);
+  v.append(h('div',{class:'card'},h('h2',{},'バックアップ'),
+    h('div',{class:'row'},
+      h('button',{class:'ghost',onclick:async()=>{
+        const text=exportData(),name=`kiroku-${todayStr()}.json`;
+        try{
+          const blob=new Blob([text],{type:'application/json'}),url=URL.createObjectURL(blob);
+          const a=h('a',{href:url,download:name});document.body.append(a);a.click();a.remove();
+          setTimeout(()=>URL.revokeObjectURL(url),4000);
+          lsSet(LS_LAST,todayStr());paintBanner();
+          msg.textContent='書き出しました。ファイルアプリ／ダウンロードに保存されます';
+        }catch(e){
+          area.classList.remove('hidden');area.value=text;lsSet(LS_LAST,todayStr());paintBanner();
+          msg.textContent='ダウンロードできないため、下の文字をコピーして保管してください';}}},'書き出す'),
+      h('button',{class:'ghost',onclick:()=>{area.classList.remove('hidden');area.value='';area.focus();msg.textContent='JSONを貼り付けてください'}},'読み込む')),
+    area,
+    h('button',{class:'hidden',id:'doimport',style:'margin-top:8px',onclick:async()=>{
+      try{const j=JSON.parse(area.value);
+        for(const [k,x] of Object.entries(j.entries||{}))S.entries[k]=x;
+        for(const [k,x] of Object.entries(j.habits||{}))S.habits[k]=x;
+        for(const [k,x] of Object.entries(j.checks||{}))S.checks[k]=x;
+        for(const k of Object.keys(j.entries||{}))await put('e_'+k);
+        for(const k of Object.keys(j.habits||{}))await put('h_'+k);
+        for(const k of Object.keys(j.checks||{}))await put(k);
+        msg.textContent='読み込みました';}catch(e){msg.textContent='読み込めませんでした（形式を確認してください）'}}},'この内容で読み込む'),
+    msg,
+    h('div',{class:'badge',style:'margin-top:6px'},'保存先：この端末のブラウザ内（他の端末とは同期されません）'+(lsGet(LS_LAST)?` ／ 最後の書き出し：${lsGet(LS_LAST)}`:''))));
+  area.addEventListener('input',()=>document.getElementById('doimport').classList.toggle('hidden',!area.value.trim()||area.value.trim()[0]!=='{'||false));
+  area.addEventListener('focus',()=>{});
+}
+function confirmInline(host,text){
+  return new Promise(res=>{
+    const bar=h('div',{class:'banner warn'},text,h('div',{class:'row',style:'margin-top:8px'},
+      h('button',{class:'danger',onclick:()=>{bar.remove();res(true)}},'削除する'),
+      h('button',{class:'ghost',onclick:()=>{bar.remove();res(false)}},'やめる')));
+    host.append(bar);
+  });
+}
+init();
+</script>
+</body>
+</html>
