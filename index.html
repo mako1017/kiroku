@@ -350,7 +350,7 @@ function viewToday(v){
     if(refocus)setTimeout(()=>input.focus(),30);
   }
 
-  const bottomMemo=()=>memoSections([['note','メモ（何でも）','思いついたことを、なんでも。完了で消えます',true]]);
+  const bottomMemo=()=>memoSections([['day','この日のメモ','この日の予定や思いつきを、なんでも。完了で消えます',true,cur]]);
   if(cur>todayStr()){v.append(todoBox,...bottomMemo());paintTodo();return}
 
   const status=h('div',{class:'status'});
@@ -553,7 +553,7 @@ function memoSections(defs){
         clearTimeout(undoTimer);S.memos[id]=data;await put('m_'+id);undoBox.replaceChildren();repaintAll()}},'元に戻す')));
     undoTimer=setTimeout(()=>undoBox.replaceChildren(),7000);
   }
-  function section(kind,title,hint,multi){
+  function section(kind,title,hint,multi,date){
     let editId=null;
     const field=multi?h('textarea',{placeholder:hint,style:'min-height:80px'}):h('input',{type:'text',maxlength:'120',placeholder:hint});
     const btn=h('button',{},'追加'),cancel=h('button',{class:'ghost hidden'},'やめる');
@@ -566,6 +566,7 @@ function memoSections(defs){
       const id=editId||(Date.now().toString(36)+Math.random().toString(36).slice(2,5));
       const old=S.memos[id];
       S.memos[id]={kind,text,ts:(old&&old.ts)||new Date().toISOString()};
+      if(date)S.memos[id].date=date;
       await put('m_'+id);reset();paint();
     }
     btn.addEventListener('click',submit);
@@ -573,7 +574,7 @@ function memoSections(defs){
     if(!multi)field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit()}});
     function paint(){
       listBox.replaceChildren();
-      const rows=Object.entries(S.memos).filter(([,m])=>m.kind===kind).sort((a,b)=>(b[1].ts||'').localeCompare(a[1].ts||''));
+      const rows=Object.entries(S.memos).filter(([,m])=>m.kind===kind&&(!date||m.date===date)).sort((a,b)=>(b[1].ts||'').localeCompare(a[1].ts||''));
       if(!rows.length)listBox.append(h('div',{class:'badge'},'まだありません'));
       for(const [id,m] of rows){
         listBox.append(h('div',{class:'todo'},
