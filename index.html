@@ -98,6 +98,8 @@ button.danger{background:transparent;color:var(--warn);border:1px solid var(--li
 .rec .entry{cursor:default}
 .quote{border-left:3px solid var(--acc);padding-left:12px;white-space:pre-wrap;word-break:break-word;font-size:16px;line-height:1.8}
 .card.pin{border-color:var(--acc);background:var(--acc-soft)}
+.grip{cursor:grab;touch-action:none;color:var(--sub);padding:4px 8px 4px 0;user-select:none;-webkit-user-select:none;font-size:20px;line-height:1}
+.todo.dragging{background:var(--acc-soft);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -262,6 +264,27 @@ document.getElementById('tabs').addEventListener('click',e=>{
 });
 function goDate(d){cur=d;tab='today';render();window.scrollTo(0,0)}
 
+/* ---- 並べ替え（ドラッグ） ---- */
+function enableDrag(handle,rowEl,listEl,onDrop){
+  handle.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    try{handle.setPointerCapture(e.pointerId)}catch(_){}
+    rowEl.classList.add('dragging');
+    const move=ev=>{
+      const rows=[...listEl.children].filter(x=>x!==rowEl);
+      let before=null;
+      for(const r of rows){const b=r.getBoundingClientRect();if(ev.clientY<b.top+b.height/2){before=r;break}}
+      if(before!==rowEl.nextSibling)listEl.insertBefore(rowEl,before);
+    };
+    const up=()=>{
+      handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',up);handle.removeEventListener('pointercancel',up);
+      rowEl.classList.remove('dragging');
+      onDrop([...listEl.children].map(x=>x.dataset.id));
+    };
+    handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);
+  });
+}
+
 /* ---- きょう ---- */
 function viewToday(v){
   const nav=h('div',{class:'datenav'},
@@ -274,24 +297,48 @@ function viewToday(v){
   const dayT=cur;
   function paintTodo(refocus){
     const items=(S.todos[dayT]&&S.todos[dayT].items)||[];
+    items.forEach(x=>{if(!x.id)x.id=Date.now().toString(36)+Math.random().toString(36).slice(2,5)});
     todoBox.replaceChildren(h('h2',{},'この日やりたいこと'));
     if(dayT>todayStr())todoBox.append(h('div',{class:'badge',style:'margin-bottom:8px'},'先の日付です。日記と継続チェックは、その日になってから記録できます'));
     const pend=pendingBefore(dayT);
     if(pend.length)todoBox.append(h('button',{class:'ghost',style:'margin-bottom:8px',onclick:async()=>{await carryOver(dayT);paintTodo()}},`前の日までの未完を持ち越す（${pend.length}件）`));
     const save=async()=>{if(S.todos[dayT]&&!S.todos[dayT].items.length)delete S.todos[dayT];await put('t_'+dayT)};
-    const row=it=>h('div',{class:'todo'+(it.done?' done':'')},
-      h('button',{class:'chk sm'+(it.done?' on':''),'aria-label':it.text+(it.done?'を未完に戻す':'を済にする'),'aria-pressed':it.done?'true':'false',
-        onclick:async()=>{it.done=!it.done;await save();paintTodo()}},'✓'),
-      h('div',{class:'t'},it.text),
-      h('button',{class:'x','aria-label':'削除',onclick:async()=>{S.todos[dayT].items=S.todos[dayT].items.filter(x=>x!==it);await save();paintTodo()}},'×'));
+    const startEdit=(it,t)=>{
+      const inp=h('input',{type:'text',maxlength:'100',style:'flex:1;min-width:0'});inp.value=it.text;
+      t.replaceWith(inp);inp.focus();let fin=false;
+      const commit=async()=>{if(fin)return;fin=true;const nv=inp.value.trim();if(nv&&nv!==it.text){it.text=nv;await save()}paintTodo()};
+      inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();inp.blur()}else if(e.key==='Escape'){inp.value=it.text;inp.blur()}});
+      inp.addEventListener('blur',commit);
+    };
+    const row=it=>{
+      const t=h('div',{class:'t',style:'cursor:text'},it.text);
+      t.addEventListener('click',()=>startEdit(it,t));
+      return h('div',{class:'todo'+(it.done?' done':''),'data-id':it.id},
+        it.done?null:h('div',{class:'grip','aria-label':'並べ替え（押さえたまま上下に動かす）'},'≡'),
+        h('button',{class:'chk sm'+(it.done?' on':''),'aria-label':it.text+(it.done?'を未完に戻す':'を済にする'),'aria-pressed':it.done?'true':'false',
+          onclick:async()=>{it.done=!it.done;await save();paintTodo()}},'✓'),
+        t,
+        h('button',{class:'x','aria-label':'削除',onclick:async()=>{S.todos[dayT].items=S.todos[dayT].items.filter(x=>x!==it);await save();paintTodo()}},'×'));
+    };
     const open=items.filter(x=>!x.done),done=items.filter(x=>x.done);
     if(!items.length)todoBox.append(h('div',{class:'badge',style:'margin-bottom:8px'},'やりたいことを書いておくと、チェックで「済」に移ります'));
-    open.forEach(it=>todoBox.append(row(it)));
+    else todoBox.append(h('div',{class:'badge',style:'margin-bottom:6px'},'文字をタップで編集 ／ ≡を押さえて上下に動かすと並べ替え'));
+    const openList=h('div');
+    const reorder=async ids=>{
+      const d=S.todos[dayT];if(!d)return;
+      const map=new Map(d.items.map(x=>[x.id,x]));
+      d.items=[...ids.map(i=>map.get(i)).filter(Boolean),...d.items.filter(x=>x.done)];
+      await put('t_'+dayT);
+    };
+    open.forEach(it=>{const r=row(it);openList.append(r);const g=r.querySelector('.grip');if(g)enableDrag(g,r,openList,reorder)});
+    todoBox.append(openList);
     const input=h('input',{type:'text',maxlength:'100',placeholder:'やりたいことを追加'});
     const add=async()=>{
       const t=input.value.trim();if(!t)return;
       const d=S.todos[dayT]||(S.todos[dayT]={items:[]});
-      d.items.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),text:t,done:false});
+      const firstDone=d.items.findIndex(x=>x.done);
+      const nit={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),text:t,done:false};
+      if(firstDone<0)d.items.push(nit);else d.items.splice(firstDone,0,nit);
       await put('t_'+dayT);paintTodo(true);
     };
     input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add()}});
@@ -303,7 +350,8 @@ function viewToday(v){
     if(refocus)setTimeout(()=>input.focus(),30);
   }
 
-  if(cur>todayStr()){v.append(todoBox);paintTodo();return}
+  const bottomMemo=()=>memoSections([['note','メモ（何でも）','思いついたことを、なんでも。完了で消えます',true]]);
+  if(cur>todayStr()){v.append(todoBox,...bottomMemo());paintTodo();return}
 
   const status=h('div',{class:'status'});
   const ta=h('textarea',{placeholder:'できたこと・つくったものを、小さなことでも一言。'});
@@ -356,7 +404,7 @@ function viewToday(v){
     }
   }
   refreshHabitSummary();paintHabits();
-  v.append(summary,habitBox,todoBox);
+  v.append(summary,habitBox,todoBox,...bottomMemo());
   paintTodo();
 }
 
@@ -495,7 +543,7 @@ function viewWords(v){
 }
 
 /* ---- メモ ---- */
-function viewMemo(v){
+function memoSections(defs){
   const painters=[],repaintAll=()=>painters.forEach(f=>f());
   const undoBox=h('div');let undoTimer=null;
   function showUndo(id,data){
@@ -538,9 +586,13 @@ function viewMemo(v){
     }
     painters.push(paint);paint();return box;
   }
-  v.append(h('div',{class:'badge',style:'margin:4px 4px 0'},'左の丸にチェックすると完了になり、メモは消えます（直後なら「元に戻す」できます）'),undoBox,
-    section('wish','いつかやりたいこと','日付は決めなくてOK。やりたいことを一言',false),
-    section('note','メモ','アプリの改善、思いつき、なんでも',true));
+  return [undoBox,...defs.map(d=>section(...d))];
+}
+function viewMemo(v){
+  v.append(h('div',{class:'badge',style:'margin:4px 4px 0'},'左の丸にチェックすると完了になり、メモは消えます（直後なら「元に戻す」できます）'),
+    ...memoSections([
+      ['wish','いつかやりたいこと','日付は決めなくてOK。やりたいことを一言',false],
+      ['note','メモ','アプリの改善、思いつき、なんでも',true]]));
 }
 
 /* ---- 設定 ---- */
